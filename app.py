@@ -242,9 +242,39 @@ export default function(component) {
     const targets = (from) => (data.legal_moves?.[from] || []);
     const movable = (sq) => Boolean(data.user_turn && data.movable_squares?.includes(sq));
 
+    const puzzle = data.puzzle_id != null;
+    const anchorKey = "book-puzzle-board-anchor";
+    // A move can cause two renders. Wait for Python to acknowledge this move.
+    if (puzzle) {
+        let anchor;
+        try { anchor = JSON.parse(sessionStorage.getItem(anchorKey)); } catch {}
+        if (anchor && (anchor.id !== data.puzzle_id || Date.now() - anchor.nonce > 35000)) {
+            sessionStorage.removeItem(anchorKey);
+        } else if (anchor && anchor.nonce === data.processed_move) {
+            sessionStorage.removeItem(anchorKey);
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (!board.isConnected) return;
+                let scroller = board;
+                while (scroller && !/^(auto|scroll)$/.test(getComputedStyle(scroller).overflowY)) {
+                    scroller = scroller.parentElement || scroller.getRootNode().host;
+                }
+                const delta = board.getBoundingClientRect().top - anchor.top;
+                if (Math.abs(delta) > 1) (scroller || window).scrollBy({top:delta, behavior:"instant"});
+            }));
+        }
+    }
+
     function sendMove(from, to) {
         if (!from || !to || from === to || !targets(from).includes(to)) return;
-        setTriggerValue("move", {from:from, to:to, nonce:Date.now()});
+        const nonce = Date.now();
+        if (puzzle && matchMedia("(any-pointer: coarse)").matches) {
+            try {
+                sessionStorage.setItem(anchorKey, JSON.stringify({
+                    id:data.puzzle_id, nonce, top:board.getBoundingClientRect().top
+                }));
+            } catch {} // Storage can be disabled.
+        }
+        setTriggerValue("move", {from, to, nonce});
     }
 
     function clickSquare(sq) {
@@ -294,6 +324,43 @@ export default function(component) {
                         }
                     });
                     img.addEventListener("dragend", () => { dragFrom = null; });
+                    if (puzzle && movable(sq)) {
+                        // Only a gesture starting on a playable piece owns the touch.
+                        el.style.touchAction = "none";
+                        img.style.webkitTouchCallout = "none";
+                        let start;
+                        function resetTouch() {
+                            start = null;
+                            img.style.translate = "";
+                            el.style.zIndex = "";
+                        }
+                        el.addEventListener("touchstart", e => {
+                            if (e.touches.length !== 1) { resetTouch(); return; }
+                            e.preventDefault();
+                            start = e.touches[0];
+                        }, {passive:false});
+                        el.addEventListener("touchmove", e => {
+                            if (!start) return;
+                            if (e.touches.length !== 1) { resetTouch(); return; }
+                            e.preventDefault();
+                            const t = e.touches[0];
+                            el.style.zIndex = "5";
+                            img.style.translate = (t.clientX-start.clientX)+"px "+(t.clientY-start.clientY)+"px";
+                        }, {passive:false});
+                        el.addEventListener("touchcancel", resetTouch);
+                        el.addEventListener("touchend", e => {
+                            if (!start) return;
+                            e.preventDefault();
+                            const t = e.changedTouches[0];
+                            const distance = Math.hypot(t.clientX-start.clientX, t.clientY-start.clientY);
+                            resetTouch();
+                            if (distance < 8) { clickSquare(sq); return; }
+                            const rect = board.getBoundingClientRect();
+                            const fileTo = files[Math.floor(8*(t.clientX-rect.left)/rect.width)];
+                            const rankTo = ranks[Math.floor(8*(t.clientY-rect.top)/rect.height)];
+                            if (fileTo && rankTo) sendMove(sq, fileTo+rankTo);
+                        }, {passive:false});
+                    }
                     el.appendChild(img);
                 }
 
