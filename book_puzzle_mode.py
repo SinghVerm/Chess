@@ -327,28 +327,7 @@ def render_book_puzzle_mode(engine_path, board_component, piece_images, board_po
 
     puzzle = BY_ID[n]
     board = chess.Board(s.book_puzzle_board_fen)
-    st.title("The Thinking Method — Puzzle Practice")
-    st.caption("Akeem Brown · Book 1: Foundations · 100 puzzles in the book's order")
-    bar_left,bar_right = st.columns([3,1])
-    with bar_left:
-        st.subheader(f"Puzzle {n} of 100 · {puzzle['tier']}")
-        st.caption(f"{puzzle['side'].title()} to move · PDF page {puzzle['page']}")
-    with bar_right:
-        st.metric("Moves off the book line", s.book_puzzle_wrong)
-    if not engine_path:
-        st.info("Stockfish was not found. Correct book moves still work, but wrong-move replies require the Stockfish executable. Set its path in the sidebar.")
-    if s.book_puzzle_branch == "stockfish":
-        st.info("**Play against Stockfish:** You left the book's solution. Every legal move now stays on the board, and Stockfish plays its strongest reply. Press Retry to restart the original puzzle.")
-    if s.book_puzzle_parse_error:
-        st.warning(s.book_puzzle_parse_error)
-    if s.book_puzzle_notice:
-        if s.book_puzzle_status == "solved":
-            st.success(s.book_puzzle_notice)
-        elif s.book_puzzle_notice.startswith("Correct"):
-            st.info(s.book_puzzle_notice)
-        else:
-            st.warning(s.book_puzzle_notice)
-
+    st.caption(f"Puzzle {n}/{len(BY_ID)} · {puzzle['side'].title()} to move")
     left,right=st.columns([1.45,0.85],gap="large")
     with left:
         allowed,movable=legal_move_map(board,puzzle["side"]=="white",False)
@@ -388,6 +367,20 @@ def render_book_puzzle_mode(engine_path, board_component, piece_images, board_po
                     promo = chess.QUEEN if piece and piece.piece_type==chess.PAWN and chess.square_rank(b) in (0,7) else None
                     play_move(chess.Move(a,b,promotion=promo),engine_path,think_seconds)
                     st.rerun()
+        if not engine_path:
+            st.info("Stockfish was not found. Correct book moves still work, but wrong-move replies require the Stockfish executable. Set its path in the sidebar.")
+        if s.book_puzzle_branch == "stockfish":
+            st.info("**Play against Stockfish:** You left the book's solution. Every legal move now stays on the board, and Stockfish plays its strongest reply. Press Retry to restart the original puzzle.")
+        if s.book_puzzle_parse_error:
+            st.warning(s.book_puzzle_parse_error)
+        if s.book_puzzle_notice:
+            if s.book_puzzle_status == "solved":
+                st.success(s.book_puzzle_notice)
+            elif s.book_puzzle_notice.startswith("Correct"):
+                st.info(s.book_puzzle_notice)
+            else:
+                st.warning(s.book_puzzle_notice)
+
         if s.book_puzzle_engine_pending:
             if st.button("Play Stockfish reply", use_container_width=True, type="primary"):
                 s.book_puzzle_notice = "Retrying Stockfish's best move."
@@ -449,6 +442,7 @@ def render_book_puzzle_mode(engine_path, board_component, piece_images, board_po
                     st.write(puzzle["solution"])
                     if puzzle["editor_note"]:st.caption(puzzle["editor_note"])
         with st.expander("Original book diagram (reference)"):
+            st.caption(f"Akeem Brown · Book 1: Foundations · PDF page {puzzle['page']} · {puzzle['tier']}")
             st.image(str(BASE/f"{n:03d}.png"),use_container_width=True)
             st.caption("Diagram extracted from your uploaded PDF; White or Black is shown at the bottom as in the source.")
         with st.expander("How moves are graded"):
