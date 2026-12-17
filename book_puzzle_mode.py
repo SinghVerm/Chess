@@ -360,6 +360,8 @@ def render_book_puzzle_mode(engine_path, board_component, piece_images, board_po
             data={
                 "position":board_position_dict(board),
                 "evaluation":0.0,
+                "puzzle_id":n,
+                "processed_move":s.book_puzzle_last_nonce,
                 "arrows":[],
                 "piece_images":piece_images,
                 "orientation":puzzle["side"],
