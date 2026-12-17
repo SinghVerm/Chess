@@ -396,6 +396,12 @@ def render_book_puzzle_mode(engine_path, board_component, piece_images, board_po
         if s.book_puzzle_history:
             with st.expander("Moves played in this position"):
                 st.write(puzzle_move_history(puzzle, s.book_puzzle_history))
+        with st.container(horizontal=True):
+            st.button("−10 puzzles", disabled=n - 10 not in BY_ID,
+                      on_click=start, args=(n - 10,))
+            st.button("+10 puzzles", disabled=n + 10 not in BY_ID,
+                      on_click=start, args=(n + 10,))
+
         prev_col,next_col,restart_col=st.columns(3)
         with prev_col:
             if st.button("Previous",use_container_width=True,disabled=n<=1):
